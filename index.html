@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0e14">
+<title>RING NEEDLE</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  body {
+    background-color: #0b0e14;
+    color: #f0f6fc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 500px;
+    margin: 0 auto;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #151c2c 0%, #0b0e14 70%);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* UI Overlay */
+  #hud {
+    position: absolute;
+    top: 24px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .score-box {
+    display: flex;
+    flex-direction: column;
+  }
+  #score {
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 0 18px rgba(0, 240, 255, 0.5);
+    letter-spacing: 1px;
+  }
+  #best {
+    font-size: 13px;
+    color: #8b949e;
+    margin-top: 6px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  #sound-btn {
+    pointer-events: auto;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #f0f6fc;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #combo-badge {
+    position: absolute;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 18px;
+    font-weight: 800;
+    color: #ffea00;
+    text-shadow: 0 0 12px rgba(255, 234, 0, 0.6);
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+  }
+  /* Center Prompts */
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(11, 14, 20, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 20;
+    transition: opacity 0.25s;
+  }
+  #overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .title {
+    font-size: 38px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #ffffff;
+    text-shadow: 0 0 24px rgba(0, 240, 255, 0.8);
+    margin-bottom: 10px;
+  }
+  .subtitle {
+    font-size: 14px;
+    color: #9ba3b4;
+    margin-bottom: 36px;
+    letter-spacing: 1px;
+  }
+  .result-score {
+    font-size: 64px;
+    font-weight: 900;
+    color: #00f0ff;
+    text-shadow: 0 0 24px rgba(0, 240, 255, 0.6);
+    margin-bottom: 4px;
+    display: none;
+  }
+  .result-label {
+    font-size: 13px;
+    color: #8b949e;
+    letter-spacing: 2px;
+    margin-bottom: 28px;
+    display: none;
+  }
+  .btn-play {
+    background: linear-gradient(135deg, #00f0ff, #0077ff);
+    color: #0b0e14;
+    border: none;
+    padding: 16px 48px;
+    font-size: 18px;
+    font-weight: 800;
+    border-radius: 999px;
+    letter-spacing: 2px;
+    box-shadow: 0 0 25px rgba(0, 240, 255, 0.45);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .btn-play:active {
+    transform: scale(0.95);
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="canvas"></canvas>
+
+  <div id="hud">
+    <div class="score-box">
+      <div id="score">0</div>
+      <div id="best">BEST: 0</div>
+    </div>
+    <button id="sound-btn" aria-label="サウンド切替">🔊</button>
+  </div>
+
+  <div id="combo-badge"></div>
+
+  <div id="overlay">
+    <div class="title" id="ui-title">RING NEEDLE</div>
+    <div class="subtitle" id="ui-subtitle">隙間を狙ってタップで射出</div>
+    <div class="result-label" id="ui-result-label">SCORE</div>
+    <div class="result-score" id="ui-result-score">0</div>
+    <button class="btn-play" id="start-btn">PLAY</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const comboBadge = document.getElementById('combo-badge');
+  const overlay = document.getElementById('overlay');
+  const startBtn = document.getElementById('start-btn');
+  const soundBtn = document.getElementById('sound-btn');
+  const uiTitle = document.getElementById('ui-title');
+  const uiSubtitle = document.getElementById('ui-subtitle');
+  const uiResultLabel = document.getElementById('ui-result-label');
+  const uiResultScore = document.getElementById('ui-result-score');
+
+  let width = 0, height = 0, dpr = 1;
+  let cx = 0, cy = 0;
+
+  // Game State
+  let state = 'title'; // 'title', 'playing', 'shooting', 'gameover'
+  let score = 0;
+  let best = parseInt(localStorage.getItem('ring_needle_best') || '0', 10);
+  let combo = 0;
+  let shakeTime = 0;
+  let shakeIntensity = 0;
+  let soundEnabled = true;
+
+  // Audio Context
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+    if (!soundEnabled || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slideFreq) {
+      osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+    }
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function sfxShoot() {
+    playTone(320, 'triangle', 0.12, 0.12, 680);
+  }
+  function sfxSuccess(c) {
+    const base = 523.25 * Math.pow(1.06, Math.min(c, 12));
+    playTone(base, 'sine', 0.22, 0.18, base * 1.25);
+    setTimeout(() => playTone(base * 1.5, 'triangle', 0.18, 0.1), 40);
+  }
+  function sfxFail() {
+    playTone(160, 'sawtooth', 0.35, 0.22, 55);
+  }
+
+  // Entities
+  let rings = [];
+  let needle = {
+    y: 0,
+    vy: 0,
+    len: 36,
+    baseY: 0,
+    color: '#00f0ff'
+  };
+  let particles = [];
+  let ringsClearedScale = 1;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    cx = width / 2;
+    cy = height * 0.42;
+    needle.baseY = height * 0.84;
+    if (state === 'playing' || state === 'title') {
+      needle.y = needle.baseY;
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  bestEl.textContent = `BEST: ${best}`;
+
+  soundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+  });
+
+  function normalizeAngle(a) {
+    while (a < 0) a += Math.PI * 2;
+    while (a >= Math.PI * 2) a -= Math.PI * 2;
+    return a;
+  }
+
+  function createRingsForLevel(level) {
+    rings = [];
+    const baseRadius = Math.min(width, height) * 0.23;
+
+    // 難易度設定
+    const isDouble = level >= 4 && level % 3 === 0;
+    const count = isDouble ? 2 : 1;
+
+    const palette = ['#00f0ff', '#ff2e93', '#a855f7', '#00e676', '#ff9100'];
+
+    for (let i = 0; i < count; i++) {
+      const r = isDouble ? baseRadius + (i === 0 ? -24 : 26) : baseRadius;
+      // 隙間幅 (ラジアン)
+      const gapBase = Math.max(0.46, 0.92 - level * 0.025);
+      const gapSize = isDouble ? gapBase * 1.15 : gapBase;
+
+      // 回転速度
+      const speedBase = Math.min(3.4, 1.35 + level * 0.11);
+      const dir = (i % 2 === 0 ? 1 : -1) * (Math.random() < 0.5 ? 1 : -1);
+      const speed = (speedBase + (i * 0.35)) * dir;
+
+      rings.push({
+        radius: r,
+        thickness: 14,
+        angle: Math.random() * Math.PI * 2,
+        gapSize: gapSize,
+        speed: speed,
+        color: palette[(level + i) % palette.length],
+        passed: false,
+        pulse: 0
+      });
+    }
+    ringsClearedScale = 1.15;
+  }
+
+  function spawnParticles(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 2 + Math.random() * 6;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 1,
+        decay: 0.025 + Math.random() * 0.03,
+        size: 2.5 + Math.random() * 3.5,
+        color
+      });
+    }
+  }
+
+  function showCombo(text) {
+    comboBadge.textContent = text;
+    comboBadge.style.opacity = '1';
+    comboBadge.style.transform = 'translateX(-50%) scale(1.15)';
+    setTimeout(() => {
+      comboBadge.style.transform = 'translateX(-50%) scale(1)';
+    }, 100);
+    setTimeout(() => {
+      if (combo > 0) comboBadge.style.opacity = '0';
+    }, 700);
+  }
+
+  function startGame() {
+    initAudio();
+    state = 'playing';
+    score = 0;
+    combo = 0;
+    scoreEl.textContent = score;
+    comboBadge.style.opacity = '0';
+    needle.y = needle.baseY;
+    needle.vy = 0;
+    particles = [];
+    createRingsForLevel(0);
+    overlay.classList.add('hidden');
+  }
+
+  function triggerGameOver() {
+    state = 'gameover';
+    sfxFail();
+    shakeTime = 0.35;
+    shakeIntensity = 12;
+    spawnParticles(cx, needle.y, '#ff3b30', 28);
+
+    if (score > best) {
+      best = score;
+      localStorage.setItem('ring_needle_best', String(best));
+      bestEl.textContent = `BEST: ${best}`;
+    }
+
+    setTimeout(() => {
+      uiTitle.textContent = 'GAME OVER';
+      uiSubtitle.style.display = 'none';
+      uiResultLabel.style.display = 'block';
+      uiResultScore.style.display = 'block';
+      uiResultScore.textContent = score;
+      startBtn.textContent = 'RETRY';
+      overlay.classList.remove('hidden');
+    }, 450);
+  }
+
+  function shoot() {
+    if (state !== 'playing') return;
+    initAudio();
+    sfxShoot();
+    state = 'shooting';
+    needle.vy = -height * 2.1; // 高速射出
+  }
+
+  // Input handlers
+  startBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    shoot();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+      if (state === 'playing') shoot();
+      else if (state === 'title' || state === 'gameover') startGame();
+    }
+  });
+
+  // Main Loop
+  let lastTime = performance.now();
+
+  function update(dt) {
+    // 画面シェイク
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    // 登場ズーム
+    ringsClearedScale += (1 - ringsClearedScale) * Math.min(1, dt * 10);
+
+    // リング回転
+    for (const r of rings) {
+      if (state !== 'gameover') {
+        r.angle = normalizeAngle(r.angle + r.speed * dt);
+      }
+      if (r.pulse > 0) r.pulse = Math.max(0, r.pulse - dt * 3);
+    }
+
+    // 針の移動と判定
+    if (state === 'shooting') {
+      const prevY = needle.y;
+      needle.y += needle.vy * dt;
+
+      // 下側リング判定 (針の先端が cy + radius を通過した瞬間)
+      for (const r of rings) {
+        if (!r.passed) {
+          const ringBottomY = cy + r.radius;
+          if (prevY >= ringBottomY && needle.y <= ringBottomY) {
+            // 真下は角度 Math.PI / 2
+            const targetAngle = Math.PI / 2;
+            const gapStart = r.angle;
+            const gapCenter = normalizeAngle(gapStart + r.gapSize / 2);
+
+            let diff = Math.abs(targetAngle - gapCenter);
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+
+            // 少しだけ判定を甘めにして気持ちよくする
+            const halfGap = r.gapSize / 2;
+            if (diff <= halfGap) {
+              r.passed = true;
+              r.pulse = 1;
+              spawnParticles(cx, ringBottomY, r.color, 12);
+              // ど真ん中判定
+              if (diff <= halfGap * 0.35) {
+                combo++;
+                if (combo >= 2) showCombo(`PERFECT x${combo}`);
+                else showCombo('PERFECT!');
+              }
+            } else {
+              // 衝突！
+              needle.y = ringBottomY;
+              triggerGameOver();
+              return;
+            }
+          }
+        }
+      }
+
+      // 全リング通過して中央に到達したらクリア
+      const allPassed = rings.every(r => r.passed);
+      if (allPassed && needle.y <= cy) {
+        score += 1 + (combo >= 2 ? 1 : 0);
+        scoreEl.textContent = score;
+        sfxSuccess(combo);
+        spawnParticles(cx, cy, '#ffffff', 22);
+        needle.y = needle.baseY;
+        needle.vy = 0;
+        state = 'playing';
+        createRingsForLevel(score);
+      }
+    }
+
+    // パーティクル更新
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.save();
+    if (shakeTime > 0) {
+      const dx = (Math.random() - 0.5) * shakeIntensity;
+      const dy = (Math.random() - 0.5) * shakeIntensity;
+      ctx.translate(dx, dy);
+    }
+
+    // ガイドライン（針の軌道）
+    ctx.beginPath();
+    ctx.setLineDash([6, 8]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 2;
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx, needle.baseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 中心ターゲットドット
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.fill();
+
+    // リング描画
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(ringsClearedScale, ringsClearedScale);
+
+    for (const r of rings) {
+      const start = r.angle + r.gapSize;
+      const end = r.angle + Math.PI * 2;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r.radius, start, end);
+      ctx.strokeStyle = r.passed ? '#ffffff' : r.color;
+      ctx.lineWidth = r.thickness + r.pulse * 6;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = r.passed ? '#ffffff' : r.color;
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // 針（プレイヤー）描画
+    if (state !== 'gameover') {
+      ctx.save();
+      ctx.shadowColor = needle.color;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(cx, needle.y - needle.len * 0.5); // 先端
+      ctx.lineTo(cx - 5, needle.y + needle.len * 0.5);
+      ctx.lineTo(cx + 5, needle.y + needle.len * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // 尾の光
+      ctx.fillStyle = needle.color;
+      ctx.beginPath();
+      ctx.arc(cx, needle.y + needle.len * 0.5, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // パーティクル描画
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
