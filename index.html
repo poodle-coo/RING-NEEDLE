@@ -311,7 +311,8 @@
     const palette = ['#00f0ff', '#ff2e93', '#a855f7', '#00e676', '#ff9100'];
 
     for (let i = 0; i < count; i++) {
-      const r = isDouble ? baseRadius + (i === 0 ? -24 : 26) : baseRadius;
+      const r = isDouble ? baseRadius + (i === 0 ? -14 : 14) : baseRadius;
+      // const r = isDouble ? baseRadius + (i === 0 ? -24 : 26) : baseRadius;
       // 隙間幅 (ラジアン)
       const gapBase = Math.max(0.46, 0.92 - level * 0.025);
       const gapSize = isDouble ? gapBase * 1.15 : gapBase;
