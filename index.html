@@ -244,7 +244,7 @@
   }
 
   function sfxShoot() {
-    playTone(320, 'triangle', 0.12, 0.12, 680);
+    playTone(320, 'triangle', 0.1, 0.12, 740);
   }
   function sfxSuccess(c) {
     const base = 523.25 * Math.pow(1.06, Math.min(c, 12));
@@ -303,6 +303,9 @@
   function createRingsForLevel(level) {
     rings = [];
     const baseRadius = Math.min(width, height) * 0.23;
+    const thickness = 7; // 元の半分
+    const ringGap = 14; // 輪と輪の隙間 14px
+    const radialOffset = thickness + ringGap; // 中心間 21px
 
     // 難易度設定
     const isDouble = level >= 4 && level % 3 === 0;
@@ -311,8 +314,7 @@
     const palette = ['#00f0ff', '#ff2e93', '#a855f7', '#00e676', '#ff9100'];
 
     for (let i = 0; i < count; i++) {
-      const r = isDouble ? baseRadius + (i === 0 ? -14 : 14) : baseRadius;
-      // const r = isDouble ? baseRadius + (i === 0 ? -24 : 26) : baseRadius;
+      const r = isDouble ? baseRadius + (i === 0 ? -radialOffset * 0.5 : radialOffset * 0.5) : baseRadius;
       // 隙間幅 (ラジアン)
       const gapBase = Math.max(0.46, 0.92 - level * 0.025);
       const gapSize = isDouble ? gapBase * 1.15 : gapBase;
@@ -324,7 +326,7 @@
 
       rings.push({
         radius: r,
-        thickness: 14,
+        thickness: thickness,
         angle: Math.random() * Math.PI * 2,
         gapSize: gapSize,
         speed: speed,
@@ -407,7 +409,7 @@
     initAudio();
     sfxShoot();
     state = 'shooting';
-    needle.vy = -height * 2.1; // 高速射出
+    needle.vy = -height * 3.8; // さらに高速射出
   }
 
   // Input handlers
@@ -466,13 +468,11 @@
             let diff = Math.abs(targetAngle - gapCenter);
             if (diff > Math.PI) diff = Math.PI * 2 - diff;
 
-            // 少しだけ判定を甘めにして気持ちよくする
             const halfGap = r.gapSize / 2;
             if (diff <= halfGap) {
               r.passed = true;
               r.pulse = 1;
               spawnParticles(cx, ringBottomY, r.color, 12);
-              // ど真ん中判定
               if (diff <= halfGap * 0.35) {
                 combo++;
                 if (combo >= 2) showCombo(`PERFECT x${combo}`);
@@ -550,10 +550,10 @@
       ctx.beginPath();
       ctx.arc(0, 0, r.radius, start, end);
       ctx.strokeStyle = r.passed ? '#ffffff' : r.color;
-      ctx.lineWidth = r.thickness + r.pulse * 6;
+      ctx.lineWidth = r.thickness + r.pulse * 3;
       ctx.lineCap = 'round';
       ctx.shadowColor = r.passed ? '#ffffff' : r.color;
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 14;
       ctx.stroke();
     }
     ctx.shadowBlur = 0;
@@ -566,7 +566,7 @@
       ctx.shadowBlur = 14;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(cx, needle.y - needle.len * 0.5); // 先端
+      ctx.moveTo(cx, needle.y - needle.len * 0.5);
       ctx.lineTo(cx - 5, needle.y + needle.len * 0.5);
       ctx.lineTo(cx + 5, needle.y + needle.len * 0.5);
       ctx.closePath();
